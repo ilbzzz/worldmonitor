@@ -7,6 +7,7 @@ import type {
 import filterParamContracts from '../../../../shared/openapi-filter-param-contracts.json';
 import { getCachedJson } from '../../../_shared/redis';
 import { markNoCacheResponse } from '../../../_shared/response-headers';
+import { isCallerPremium } from '../../../_shared/premium-check';
 
 const CACHE_KEY_PATTERN = new RegExp(filterParamContracts.newsSummarizeArticleCacheKeyPattern);
 const NEG_SENTINEL = '__WM_NEG__';
@@ -32,6 +33,21 @@ export async function getSummarizeArticleCache(
   if (!cacheKey || !CACHE_KEY_PATTERN.test(cacheKey)) {
     markNoCacheResponse(ctx.request);
     return { ...EMPTY_MISS, status: 'SUMMARIZE_STATUS_ERROR', statusDetail: 'Invalid cache key', error: 'Invalid cache key', errorType: 'ValidationError' };
+  }
+
+  const isPremium = await isCallerPremium(ctx.request);
+  const cacheKeyParts = cacheKey.split(':');
+  const mode = cacheKeyParts[2];
+  const requiresPremium = mode !== 'translate';
+
+  if (requiresPremium && !isPremium) {
+    return {
+      ...EMPTY_MISS,
+      error: 'Pro subscription required',
+      errorType: 'AuthError',
+      status: 'SUMMARIZE_STATUS_ERROR',
+      statusDetail: 'Pro subscription required',
+    };
   }
 
   try {
