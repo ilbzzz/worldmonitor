@@ -126,9 +126,18 @@ function ipv4FromIpv6(value: string): string | null {
 }
 
 export function isBlockedNotificationResolvedAddress(address: string): boolean {
-  const normalized = address.trim().toLowerCase().replace(/^\[|\]$/g, '');
-  const mappedIpv4 = ipv4FromIpv6(normalized);
-  const addr = mappedIpv4 ?? normalized;
+  let addr = address.trim().toLowerCase();
+  try {
+    const host = addr.includes(':') && !addr.startsWith('[') ? `[${addr}]` : addr;
+    addr = new URL(`http://${host}`).hostname.replace(/^\[|\]$/g, '');
+  } catch {
+    addr = addr.replace(/^\[|\]$/g, '');
+  }
+
+  const mappedIpv4 = ipv4FromIpv6(addr);
+  if (mappedIpv4) {
+    addr = mappedIpv4;
+  }
 
   if (addr === '::' || addr === '::1') return true;
   if (/^f[cd][0-9a-f]{2}:/i.test(addr)) return true;
