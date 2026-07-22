@@ -81,7 +81,7 @@ function assertAllowedRedirect(url) {
   // Apply the same www-normalization as the initial domain check so that
   // canonical redirects (e.g. apex -> www) are not incorrectly rejected when
   // only one form is in the allowlist.
-  if (!isAllowedDomain(url.hostname)) {
+  if (url.port !== '' || !isAllowedDomain(url.hostname)) {
     throw new RssProxyPolicyError('Redirect to disallowed domain');
   }
 }
@@ -131,9 +131,9 @@ export default async function handler(req, ctx) {
   try {
     assertHttpProtocol(parsedUrl);
 
-    // Security: Check if domain is allowed (normalize www prefix)
+    // Security: Check if domain is allowed (normalize www prefix and standard ports)
     const hostname = parsedUrl.hostname;
-    if (!isAllowedDomain(hostname)) {
+    if (parsedUrl.port !== '' || !isAllowedDomain(hostname)) {
       return jsonResponse({ error: 'Domain not allowed' }, 403, corsHeaders);
     }
 
