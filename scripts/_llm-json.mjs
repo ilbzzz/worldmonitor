@@ -5,9 +5,6 @@
  *   - C-style line and block comments (// ..., /* ... *\/)
  *   - Trailing commas before } and ]
  *   - Partial outputs (brace/bracket extraction as fallback)
- *
- * Note: cleanJsonText strips `//` best-effort and will incorrectly strip
- * URLs inside JSON string values (e.g. "https://..."). Acceptable for LLM output.
  */
 
 /**
@@ -15,8 +12,7 @@
  */
 export function cleanJsonText(text) {
   return text
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/[^\n]*/g, '')
+    .replace(/("(?:[^"\\]|\\.)*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (m, s) => s ?? '')
     .replace(/,(\s*[}\]])/g, '$1')
     .trim();
 }
