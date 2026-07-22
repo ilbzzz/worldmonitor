@@ -795,11 +795,14 @@ export function resolveProxyForConnect() {
   return resolveProxyStringConnect();
 }
 
-// Scrub `scheme://user:pass@host` credentials out of anything we surface. Proxy auth
-// strings are the only place seeders carry inline credentials, and they end up embedded
-// in curl argv — see the execFileSync catch in curlFetch below.
+// Scrub `scheme://user:pass@host` credentials and sensitive API keys out of anything
+// we surface. Proxy auth strings and CoinGecko keys are the only place seeders carry
+// inline credentials, and they end up embedded in curl argv — see the execFileSync
+// catch in curlFetch below.
 export function redactProxyCredentials(text) {
-  return String(text ?? '').replace(/(\w+:\/\/)[^/\s:@]+:[^/\s@]+@/g, '$1***:***@');
+  return String(text ?? '')
+    .replace(/(\w+:\/\/)[^/\s:@]+:[^/\s@]+@/g, '$1***:***@')
+    .replace(/(x-cg-(?:pro|demo)-api-key:)\s*[^\s]+/gi, '$1 ***');
 }
 
 // curl-based fetch; throws on non-2xx. Returns response body as string.
