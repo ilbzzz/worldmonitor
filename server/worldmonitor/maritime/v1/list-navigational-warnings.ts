@@ -81,9 +81,19 @@ export async function listNavigationalWarnings(
   req: ListNavigationalWarningsRequest,
 ): Promise<ListNavigationalWarningsResponse> {
   try {
-    const cacheKey = `${REDIS_CACHE_KEY}:${req.area || 'all'}`;
+    const area = req.area?.trim();
+    // Prevent DoS by limiting the length of the user-provided area filter
+    if (area && area.length > 128) {
+      return { warnings: [], pagination: undefined };
+    }
+
+    // Use a distinct key structure for unfiltered vs filtered requests to avoid collisions
+    const cacheKey = area
+      ? `${REDIS_CACHE_KEY}:search:${area.toLowerCase()}`
+      : `${REDIS_CACHE_KEY}:all`;
+
     const result = await cachedFetchJson<ListNavigationalWarningsResponse>(cacheKey, REDIS_CACHE_TTL, async () => {
-      const warnings = await fetchNgaWarnings(req.area);
+      const warnings = await fetchNgaWarnings(area);
       return warnings.length > 0 ? { warnings, pagination: undefined } : null;
     });
     return result || { warnings: [], pagination: undefined };
