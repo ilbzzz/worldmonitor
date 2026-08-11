@@ -128,7 +128,11 @@ function ipv4FromIpv6(value) {
 }
 
 function isBlockedResolvedAddress(address) {
-  const normalized = String(address).trim().toLowerCase().replace(/^\[|\]$/g, '');
+  let normalized = String(address).trim().toLowerCase().replace(/^\[|\]$/g, '');
+  const percentIndex = normalized.indexOf('%');
+  if (percentIndex !== -1) {
+    normalized = normalized.substring(0, percentIndex);
+  }
   const mappedIpv4 = ipv4FromIpv6(normalized);
   const addr = mappedIpv4 || normalized;
 
