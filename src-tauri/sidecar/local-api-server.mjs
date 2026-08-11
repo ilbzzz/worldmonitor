@@ -304,8 +304,16 @@ const BLOCKED_IPV4_RANGES = [
 
 function isPrivateIP(ip) {
   // IPv4-mapped IPv6 — extract the v4 portion
-  const v4Mapped = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
-  const addr = v4Mapped ? v4Mapped[1] : ip;
+  const v4Mapped = ip.match(/^(?:(?:0+:){5}|::)ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+  let addr = v4Mapped ? v4Mapped[1] : ip;
+  if (!v4Mapped) {
+    const v4MappedHex = ip.match(/^(?:(?:0+:){5}|::)ffff:([0-9a-f]+):([0-9a-f]+)$/i);
+    if (v4MappedHex) {
+      const high = parseInt(v4MappedHex[1], 16);
+      const low = parseInt(v4MappedHex[2], 16);
+      addr = `${(high >> 8) & 0xff}.${high & 0xff}.${(low >> 8) & 0xff}.${low & 0xff}`;
+    }
+  }
 
   // IPv6 loopback
   if (addr === '::1' || addr === '::') return true;
