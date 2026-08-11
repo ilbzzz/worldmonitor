@@ -518,29 +518,7 @@ fn append_desktop_log(app: &AppHandle, level: &str, message: &str) {
 }
 
 fn open_in_shell(arg: &str) -> Result<(), String> {
-    // Linux keeps its own path: spawn xdg-open directly with LD_* scrubbed
-    // (library-injection hardening that a generic opener would drop).
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        let mut cmd = Command::new("xdg-open");
-        cmd.arg(arg);
-        cmd.env_remove("LD_LIBRARY_PATH");
-        cmd.env_remove("LD_PRELOAD");
-        cmd.spawn()
-            .map(|_| ())
-            .map_err(|e| format!("Failed to open {}: {e}", arg))
-    }
-
-    // macOS + Windows: `opener` opens the target with the OS default handler
-    // via `/usr/bin/open` (macOS) and `ShellExecuteW` (Windows). It NEVER routes
-    // through `cmd.exe`, so a URL containing shell metacharacters (`&`, `|`, …)
-    // is passed as a single argument and cannot inject commands. This is the fix
-    // for GHSA-2x6r-qq54-mmhr: the old Windows branch ran `cmd /c start "" <url>`
-    // with the URL unquoted, so `https://x/?a=1&calc` executed `calc` on click.
-    #[cfg(not(all(unix, not(target_os = "macos"))))]
-    {
-        opener::open(arg).map_err(|e| format!("Failed to open {}: {e}", arg))
-    }
+    opener::open(arg).map_err(|e| format!("Failed to open {}: {e}", arg))
 }
 
 fn open_path_in_shell(path: &Path) -> Result<(), String> {
@@ -550,6 +528,14 @@ fn open_path_in_shell(path: &Path) -> Result<(), String> {
 #[tauri::command]
 fn open_url(webview: Webview, url: String) -> Result<(), String> {
     require_trusted_window(webview.label())?;
+
+    // Sanitize URL to prevent command injection even if the underlying opener
+    // uses a shell script (like xdg-open). We block common shell metacharacters
+    // that are not essential for most URLs.
+    if url.chars().any(|c| matches!(c, ';' | '`' | '$' | '|' | '<' | '>' | '(' | ')' | '\\' | '\n' | '\r')) {
+        return Err("URL contains forbidden characters".to_string());
+    }
+
     let parsed = Url::parse(&url).map_err(|_| "Invalid URL".to_string())?;
 
     match parsed.scheme() {
@@ -618,11 +604,10 @@ async fn open_live_channels_window_command(
         if !url.is_empty() {
             let parsed = Url::parse(url).map_err(|_| "Invalid base URL".to_string())?;
             match parsed.scheme() {
-                "http" => match parsed.host_str() {
+                "http" | "https" => match parsed.host_str() {
                     Some("localhost") | Some("127.0.0.1") => {}
-                    _ => return Err("base_url http only allowed for localhost".to_string()),
+                    _ => return Err("base_url only allowed for localhost".to_string()),
                 },
-                "https" => {}
                 _ => return Err("base_url must be http(s)".to_string()),
             }
         }
