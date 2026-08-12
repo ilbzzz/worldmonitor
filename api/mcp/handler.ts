@@ -376,11 +376,12 @@ let mcpGuideCache: string | null = null;
 // (ARCHITECTURE.md:72), so an apex-origin self-fetch 301s to www before it
 // resolves. Returns null on any failure so the caller can fall back rather
 // than cache a failure.
-async function fetchStaticAsset(req: Request, path: string): Promise<string | null> {
+async function fetchStaticAsset(path: string): Promise<string | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), STATIC_ASSET_FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(new URL(path, req.url), {
+    const origin = 'https://worldmonitor.app';
+    const res = await fetch(new URL(path, origin), {
       headers: { 'User-Agent': STATIC_ASSET_USER_AGENT },
       signal: controller.signal,
     });
@@ -395,7 +396,7 @@ async function fetchStaticAsset(req: Request, path: string): Promise<string | nu
 
 async function serveServerCard(req: Request, corsHeaders: Record<string, string>, headOnly = false): Promise<Response> {
   if (serverCardCache === null) {
-    const text = await fetchStaticAsset(req, '/.well-known/mcp/server-card.json');
+    const text = await fetchStaticAsset('/.well-known/mcp/server-card.json');
     if (text === null) {
       // Self-fetch failed (deploy skew / transient) — point the fetcher at the
       // canonical static path instead of caching a failure.
@@ -433,7 +434,7 @@ async function serveServerCard(req: Request, corsHeaders: Record<string, string>
 // cacheable copy of this document still lives at `/mcp-server.md`.
 async function serveMcpGuide(req: Request, corsHeaders: Record<string, string>, headOnly = false): Promise<Response> {
   if (mcpGuideCache === null) {
-    const text = await fetchStaticAsset(req, '/mcp-server.md');
+    const text = await fetchStaticAsset('/mcp-server.md');
     if (text === null) {
       return new Response(null, {
         status: 302,
